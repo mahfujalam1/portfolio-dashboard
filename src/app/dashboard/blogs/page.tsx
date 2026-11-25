@@ -1,180 +1,102 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import React, { useState } from "react";
-import {
-  useDeleteBlogMutation,
-  useGetAllBlogQuery,
-  useUpdateBlogMutation,
-} from "@/redux/api/blog";
-import { FaRegEdit } from "react-icons/fa";
-import { RiDeleteBinLine } from "react-icons/ri";
-import BlogForm from "@/component/blog/BlogForm";
+import Link from "next/link";
 import toast from "react-hot-toast";
+import { FiPlus, FiEdit2, FiTrash2, FiExternalLink, FiFileText } from "react-icons/fi";
+import { api, WEBSITE_URL } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
+import { Badge, Button, Empty, ErrorBox, PageHeader, Spinner, useConfirm } from "@/components/ui";
 
-const AllBlogPage = () => {
-  const { data } = useGetAllBlogQuery({});
-  const blogData = data?.data;
+interface Blog {
+  id: string;
+  title: string;
+  slug: string;
+  published: boolean;
+  featured: boolean;
+  publishedAt: string;
+  viewCount: number;
+  uniqueViewCount: number;
+  likeCount: number;
+  commentCount: number;
+  shareCount: number;
+}
 
-  // Modal visibility and selected blog data
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedBlog, setSelectedBlog] = useState<any | null>(null);
+export default function BlogsPage() {
+  const { data, setData, loading, error, reload } = useApi<Blog[]>("/blog");
+  const { confirm, dialog } = useConfirm();
+  const blogs = data || [];
 
-  // Define the update hook
-  const [updateBlog] = useUpdateBlogMutation();
-
-  // Open modal with selected blog data for editing
-  const handleEditClick = (blog: any) => {
-    setSelectedBlog(blog);
-    setIsModalOpen(true);
-  };
-
-  // Close modal
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setSelectedBlog(null);
-  };
-
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [postIdToDelete, setPostIdToDelete] = useState<string | null>(null);
-
-  const [deleteBlog] = useDeleteBlogMutation();
-
-  const handleDeleteBlog = (id: string) => {
-    setPostIdToDelete(id);
-    setIsDeleteModalOpen(true);
-  };
-
-  const confirmDeletePost = async () => {
-    if (!postIdToDelete) return;
-
+  const remove = async (b: Blog) => {
+    if (!(await confirm(`Delete “${b.title}”? Its comments and likes are deleted too.`))) return;
     try {
-      const res = await deleteBlog(postIdToDelete).unwrap();
-      toast.success(res?.message);
-    } catch (error: any) {
-      toast.error(error?.message || "Error deleting post.");
-    } finally {
-      setIsDeleteModalOpen(false);
-      setPostIdToDelete(null);
+      await api(`/blog/${b.id}`, { method: "DELETE" });
+      setData(blogs.filter((x) => x.id !== b.id));
+      toast.success("Blog deleted");
+    } catch (e) {
+      toast.error((e as Error).message);
     }
   };
 
-  const cancelDelete = () => {
-    setIsDeleteModalOpen(false);
-    setPostIdToDelete(null);
-  };
+  const totals = blogs.reduce(
+    (t, b) => ({ views: t.views + (b.viewCount || 0), unique: t.unique + (b.uniqueViewCount || 0), likes: t.likes + (b.likeCount || 0), comments: t.comments + (b.commentCount || 0) }),
+    { views: 0, unique: 0, likes: 0, comments: 0 }
+  );
 
   return (
-    <div className="overflow-x-auto mx-auto">
-      <table className="min-w-full bg-white border-gray-200">
-        <thead className="border-y-2">
-          <tr>
-            <th className="p-4 text-center font-bold text-gray-700">SL</th>
-            <th className="p-4 text-center font-bold text-gray-700">Title</th>
-            <th className="p-4 text-center font-bold text-gray-700">Views</th>
-            <th className="p-4 text-center font-bold text-gray-700">Likes</th>
-            <th className="p-4 text-center font-bold text-gray-700">
-              Comments
-            </th>
-            <th className="p-4 text-center font-bold text-gray-700">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {blogData?.map((item: any, index: number) => (
-            <tr key={item?._id} className="bg-white border-b text-center">
-              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                {index + 1}
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                {item?.title}
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                {item?.views?.length}
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                {item?.likes?.length}
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                {item?.comments?.length}
-              </td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                <div className="flex gap-5 justify-center">
-                  <button
-                    onClick={() => handleEditClick(item)}
-                    className="flex items-center text-blue-500 hover:text-blue-700 transition duration-300"
-                  >
-                    <FaRegEdit className="mr-1" /> Edit
-                  </button>
-                  <button
-                    onClick={() => handleDeleteBlog(item?._id)}
-                    className="flex items-center text-red-500 hover:text-red-700 transition duration-300"
-                  >
-                    <RiDeleteBinLine className="mr-1" /> Delete
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {/* Modal for BlogForm */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="relative bg-white rounded-lg p-6 w-11/12 md:w-1/2 lg:w-1/2">
-            <h2 className="text-center text-xl font-bold mb-4">
-              {selectedBlog ? "Edit Blog" : "Add Blog"}
-            </h2>
-            <BlogForm
-              onSubmit={async (formData) => {
-                console.log("Form data being submitted:", formData); // Log form data
-                try {
-                  await updateBlog({
-                    updateData: formData,
-                    blogId: selectedBlog?._id, // Pass blogId correctly
-                  }).unwrap();
-                  closeModal(); // Close modal on successful update
-                } catch (error) {
-                  console.error("Update failed:", error);
-                }
-              }}
-              initialData={selectedBlog || undefined}
-            />
-            <button
-              onClick={closeModal}
-              className="absolute top-2 right-2 text-gray-500 hover:text-gray-700"
-            >
-              &times; {/* Close icon */}
-            </button>
-          </div>
+    <div>
+      <PageHeader
+        icon={FiFileText}
+        title="Blogs"
+        description={`${blogs.length} posts · ${totals.views.toLocaleString()} total views · ${totals.unique.toLocaleString()} unique readers · ${totals.likes} likes · ${totals.comments} comments`}
+        actions={<Link href="/dashboard/blogs/new"><Button><FiPlus /> New blog</Button></Link>}
+      />
+      {loading && !data ? <Spinner /> : error ? <ErrorBox message={error} onRetry={reload} /> : blogs.length === 0 ? (
+        <Empty title="No blogs yet">Write your first post with “New blog”.</Empty>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="min-w-full text-sm">
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">Title</th>
+                <th className="px-3 py-3 text-right font-medium">Views</th>
+                <th className="px-3 py-3 text-right font-medium">Unique</th>
+                <th className="px-3 py-3 text-right font-medium">Likes</th>
+                <th className="px-3 py-3 text-right font-medium">Comments</th>
+                <th className="px-3 py-3 text-right font-medium">Shares</th>
+                <th className="px-4 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {blogs.map((b) => (
+                <tr key={b.id} className="hover:bg-slate-50">
+                  <td className="max-w-md px-4 py-3">
+                    <Link href={`/dashboard/blogs/${b.id}`} className="font-medium text-slate-900 hover:text-brand-600">{b.title}</Link>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                      {b.published === false ? <Badge color="amber">Draft</Badge> : <Badge color="green">Published</Badge>}
+                      {b.featured && <Badge color="indigo">Featured</Badge>}
+                      {b.publishedAt && <span>{new Date(b.publishedAt).toLocaleDateString()}</span>}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-right tabular-nums">{(b.viewCount || 0).toLocaleString()}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{(b.uniqueViewCount || 0).toLocaleString()}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{b.likeCount || 0}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{b.commentCount || 0}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{b.shareCount || 0}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-1">
+                      {b.published !== false && (
+                        <a href={`${WEBSITE_URL}/blog/${b.slug}`} target="_blank" rel="noopener noreferrer" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Open on website"><FiExternalLink /></a>
+                      )}
+                      <Link href={`/dashboard/blogs/${b.id}`} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Edit"><FiEdit2 /></Link>
+                      <button onClick={() => remove(b)} className="rounded-lg p-2 text-red-600 hover:bg-red-50" aria-label="Delete"><FiTrash2 /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
-
-      {/* Confirmation Modal */}
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="bg-white p-6 rounded shadow-lg">
-            <h2 className="text-lg font-semibold mb-4">
-              Are you sure you want to delete this blog?
-            </h2>
-            <div className="flex justify-end space-x-4">
-              <button
-                onClick={confirmDeletePost}
-                className="px-4 py-2 bg-red-500 text-white rounded"
-              >
-                Confirm
-              </button>
-              <button
-                onClick={cancelDelete}
-                className="px-4 py-2 bg-gray-300 rounded"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {dialog}
     </div>
   );
-};
-
-export default AllBlogPage;
+}

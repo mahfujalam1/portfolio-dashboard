@@ -11,14 +11,6 @@ const CATEGORIES = [
   { value: "Tools", label: "Tools" },
 ];
 
-const LEVELS = [
-  { value: "EXPERT", label: "EXPERT" },
-  { value: "INTERMEDIATE", label: "INTERMEDIATE" },
-  { value: "BEGINNER", label: "BEGINNER" },
-  { value: "CURRENTLY USING", label: "CURRENTLY USING" },
-  { value: "SYSTEM", label: "SYSTEM" },
-];
-
 const ROWS = [
   { value: 1, label: "Row 1 — Frontend" },
   { value: 2, label: "Row 2 — Backend" },
@@ -30,8 +22,8 @@ const config: ResourceConfig = {
   endpoint: "/skills",
   title: "Skills / Stacks",
   singular: "Skill",
-  description: "Manage technologies shown on the /stacks page by category and proficiency level.",
-  defaults: { category: "Frontend", level: "EXPERT", row: 1, color: "#00d4ff", bg: "#0d1526" },
+  description: "Manage technologies shown on the /stacks page by section.",
+  defaults: { category: "Frontend", row: 1, color: "#00d4ff", bg: "#0d1526" },
   groupBy: {
     key: "category",
     label: (v) => (v ? String(v) : "Auto-categorized (edit to assign section)"),
@@ -39,7 +31,6 @@ const config: ResourceConfig = {
   fields: [
     { name: "name", label: "Skill name", required: true, placeholder: "e.g. React.js" },
     { name: "category", label: "Section / Category", type: "select", options: CATEGORIES },
-    { name: "level", label: "Proficiency / Badge", type: "select", options: LEVELS },
     { name: "abbr", label: "Short badge", placeholder: "e.g. Re (2 letters)" },
     { name: "row", label: "Legacy Row", type: "select", options: ROWS },
     { name: "color", label: "Text / border color", type: "color" },
@@ -49,7 +40,7 @@ const config: ResourceConfig = {
   ],
   summary: (s) => ({
     title: String(s.name || ""),
-    subtitle: [s.category, s.level].filter(Boolean).join(" · ") || String(s.abbr || ""),
+    subtitle: String(s.category || s.abbr || ""),
     image: String(s.image || "") || undefined,
     color: String(s.color || ""),
   }),
